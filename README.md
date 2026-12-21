@@ -9,8 +9,8 @@ A tiny macOS menu bar app that shows the battery level of your Logitech keyboard
 - Shows each connected Logitech device with its battery percentage
 - Turns orange at 30% and red at 15%; shows ⚡︎ while charging
 - Click it for a per-device list, **Refresh Now** (⌘R), **Open at Login** and **Quit**
-- Refreshes every 2 minutes and after your Mac wakes
-- No Dock icon, no network access, about 6 KB of Swift
+- Battery-friendly: never wakes a sleeping mouse or keyboard just to read its battery
+- No Dock icon, no network access, a few hundred lines of Swift
 
 Tested with an **MX Keys S** and **MX Master 3S** on a **Logi Bolt** receiver. It should work with most
 recent Logitech devices that support HID++ 2.0, over a Bolt or Unifying receiver or Bluetooth.
@@ -21,10 +21,16 @@ Logi Options+ doesn't save live battery levels anywhere other apps can read, and
 service doesn't accept outside connections. So this app asks the devices directly, using
 Logitech's HID++ 2.0 protocol over the receiver (the same messages Options+ sends):
 
-1. Finds Logitech HID++ interfaces (vendor ID `0x046D`, usage page `0xFF00`) with IOKit
-2. Pings each paired device slot to wake it
-3. Reads the `UNIFIED_BATTERY` (`0x1004`) status, falling back to `BATTERY_STATUS` (`0x1000`)
-4. Accepts a reading only when two reads in a row agree, to avoid bad values from sleeping devices
+1. Keeps the Logitech HID++ interface open (vendor ID `0x046D`, usage page `0xFF00`) with IOKit
+2. Learns each paired device once at startup: name, type and battery feature
+3. After that, every 15 minutes it reads only devices you used in the last minute (they're awake
+   anyway), plus any device right after it reconnects. **Refresh Now** reads them all
+4. Picks up the battery events devices send on their own, at no cost to the device
+5. Reads `UNIFIED_BATTERY` (`0x1004`), falling back to `BATTERY_STATUS` (`0x1000`), and accepts a
+   value only when two reads agree
+
+Earlier versions (1.0 and 1.1) pinged every device every 2 minutes, which kept them from sleeping
+and noticeably shortened battery life. Please update to 1.2 or later.
 
 It runs fine alongside Logi Options+; you don't need Options+ installed at all.
 
