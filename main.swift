@@ -5,17 +5,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var known: [String: (DeviceBattery, Date)] = [:]   // last reading per device name
     var timer: Timer?
-    let queue = DispatchQueue(label: "logi.scan")
-    var scanning = false
+    let monitor = LogiMonitor()
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item.button?.title = "…"
         let menu = NSMenu(); menu.delegate = self
         item.menu = menu
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { [weak self] _ in self?.refresh() }
+        monitor.start { [weak self] found in
+            guard let self else { return }
+            for d in found {
+                // Keep the time of the last *change*, so the menu shows how fresh the value is.
+                if let old = self.known[d.name]?.0, old.percent == d.percent, old.charging == d.charging { continue }
+                self.known[d.name] = (d, Date())
+            }
+            self.render()
+        }
+        // First launch: learn the devices once. After that, only devices you're using get asked,
+        // so a sleeping mouse or keyboard is never woken up just to read its battery.
+        monitor.refresh(force: true)
+        timer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in self?.monitor.refresh() }
+        timer?.tolerance = 60
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self?.refresh() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { self?.monitor.refresh() }
         }
         // Turn on Open at Login the first time the app runs; after that, respect the user's choice.
         let key = "loginItemConfigured"
@@ -60,19 +71,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         button.toolTip = devs.map { "\($0.name): \($0.percent)%" }.joined(separator: "\n")
     }
 
-    @objc func refresh() {
-        guard !scanning else { return }
-        scanning = true
-        queue.async {
-            var found = LogiScanner.scan()
-            if found.count < self.known.count { Thread.sleep(forTimeInterval: 1); found = LogiScanner.scan() } // wake sleepy devices
-            DispatchQueue.main.async {
-                for d in found { self.known[d.name] = (d, Date()) }
-                self.scanning = false
-                self.render()
-            }
-        }
-    }
+    /// Menu "Refresh Now": the user asked, so every device is queried.
+    @objc func refresh() { monitor.refresh(force: true) }
 
     func menuNeedsUpdate(_ m: NSMenu) {
         m.removeAllItems()
@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for (d, t) in known.values.sorted(by: { $0.0.name < $1.0.name }) {
             let it = NSMenuItem(title: "\(d.name) — \(d.percent)%\(d.charging ? " (charging)" : "")", action: nil, keyEquivalent: "")
             it.image = NSImage(systemSymbolName: symbol(for: d.name), accessibilityDescription: nil)
-            it.toolTip = "Read at \(f.string(from: t))"
+            it.toolTip = "Last changed at \(f.string(from: t))"
             it.isEnabled = false
             m.addItem(it)
         }
