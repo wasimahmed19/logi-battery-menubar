@@ -31,8 +31,8 @@ Logitech's HID++ 2.0 protocol over the receiver (the same messages Options+ send
 5. Reads `UNIFIED_BATTERY` (`0x1004`), falling back to `BATTERY_STATUS` (`0x1000`), and accepts a
    value only when two reads agree
 
-Earlier versions (1.0 and 1.1) pinged every device every 2 minutes, which kept them from sleeping
-and noticeably shortened battery life. Please update to 1.2 or later.
+Earlier versions (1.0 and 1.1) contacted every device every 2 minutes, even when idle. Version 1.2
+stopped that unnecessary traffic. Its effect on battery life hasn't been measured.
 
 It runs fine alongside Logi Options+; you don't need Options+ installed at all.
 
