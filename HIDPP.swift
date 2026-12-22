@@ -2,7 +2,10 @@ import Foundation
 import IOKit.hid
 import CoreGraphics
 
-struct DeviceBattery { let index: UInt8; let name: String; let percent: Int; let charging: Bool }
+struct DeviceBattery {
+    let index: UInt8; let name: String; let percent: Int; let charging: Bool
+    var type = -1        // HID++ device type: 0 keyboard, 3 mouse, 4 trackpad, 5 trackball, …
+}
 
 /// Talks HID++ 2.0 to Logitech devices behind a Bolt/Unifying receiver or over Bluetooth.
 final class HIDPP {
@@ -237,7 +240,7 @@ final class LogiMonitor {
     }
 
     private func publish() {
-        let out = slots.compactMap { (k, s) in s.reading.map { DeviceBattery(index: k.index, name: s.name, percent: $0.0, charging: $0.1) } }
+        let out = slots.compactMap { (k, s) in s.reading.map { DeviceBattery(index: k.index, name: s.name, percent: $0.0, charging: $0.1, type: s.type) } }
             .sorted { $0.name < $1.name }
         let cb = onUpdate
         callbackQueue.async { cb?(out) }

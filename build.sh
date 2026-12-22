@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 APP="Logi Battery.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -framework IOKit -framework ServiceManagement HIDPP.swift main.swift -o "$APP/Contents/MacOS/LogiBattery"
+swiftc -O -framework IOKit -framework ServiceManagement HIDPP.swift History.swift main.swift -o "$APP/Contents/MacOS/LogiBattery"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

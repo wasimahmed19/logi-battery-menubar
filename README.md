@@ -10,6 +10,8 @@ A tiny macOS menu bar app that shows the battery level of your Logitech keyboard
 - Turns orange at 30% and red at 15%; shows ⚡︎ while charging
 - Click it for a per-device list, **Refresh Now** (⌘R), **Open at Login** and **Quit**
 - Battery-friendly: never wakes a sleeping mouse or keyboard just to read its battery
+- **Show Battery History** shows a CSV log in Finder of every level change, with the hours the device was used in between.
+  It stays on your Mac, in `~/Library/Application Support/Logi Battery`
 - No Dock icon, no network access, a few hundred lines of Swift
 
 Tested with an **MX Keys S** and **MX Master 3S** on a **Logi Bolt** receiver. It should work with most
@@ -68,6 +70,7 @@ open "Logi Battery.app"
 ## Files
 
 - `HIDPP.swift`: HID++ communication and device scanning
+- `History.swift`: the battery history log
 - `main.swift`: the menu bar app
 - `build.sh`: compiles and packages `Logi Battery.app`
 

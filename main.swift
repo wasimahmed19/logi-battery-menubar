@@ -6,6 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var known: [String: (DeviceBattery, Date)] = [:]   // last reading per device name
     var timer: Timer?
     let monitor = LogiMonitor()
+    let history = BatteryHistory()
+    var usageTimer: Timer?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item.button?.title = "…"
@@ -14,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.start { [weak self] found in
             guard let self else { return }
             for d in found {
+                self.history.record(d)
                 // Keep the time of the last *change*, so the menu shows how fresh the value is.
                 if let old = self.known[d.name]?.0, old.percent == d.percent, old.charging == d.charging { continue }
                 self.known[d.name] = (d, Date())
@@ -25,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.refresh(force: true)
         timer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in self?.monitor.refresh() }
         timer?.tolerance = 60
+        usageTimer = Timer.scheduledTimer(withTimeInterval: BatteryHistory.sampleInterval, repeats: true) { [weak self] _ in self?.history.sample() }
+        usageTimer?.tolerance = 1
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { self?.monitor.refresh() }
         }
@@ -74,6 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Menu "Refresh Now": the user asked, so every device is queried.
     @objc func refresh() { monitor.refresh(force: true) }
 
+    @objc func showHistory() { NSWorkspace.shared.activateFileViewerSelecting([history.csv]) }
+
+    func applicationWillTerminate(_ n: Notification) { history.save() }
+
     func menuNeedsUpdate(_ m: NSMenu) {
         m.removeAllItems()
         let f = DateFormatter(); f.timeStyle = .short
@@ -89,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         m.addItem(.separator())
         m.addItem(withTitle: "Refresh Now", action: #selector(refresh), keyEquivalent: "r").target = self
+        m.addItem(withTitle: "Show Battery History", action: #selector(showHistory), keyEquivalent: "").target = self
         let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         let status = SMAppService.mainApp.status
